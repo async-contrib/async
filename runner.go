@@ -290,10 +290,11 @@ type TaskScheduler struct {
 //   - Other errors: Stops scheduler and returns error
 //   - Context cancellation: All workers exit cleanly
 func (x *TaskScheduler) Run(ctx context.Context) error {
-	var cctx context.Context
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 
 	x.mu.Lock()
-	cctx, x.cancel = context.WithCancelCause(ctx)
+	x.cancel = cancel
 	x.mu.Unlock()
 
 	// Create pool with MaxConcurrency limit
@@ -302,6 +303,11 @@ func (x *TaskScheduler) Run(ctx context.Context) error {
 
 	// Create task group for waiting on all workers
 	group := pool.NewGroup()
+
+	// The group's context is done once a worker fails. Stop the remaining
+	// workers then: group.Wait blocks until all of them return.
+	stop := context.AfterFunc(group.Context(), func() { cancel(nil) })
+	defer stop()
 
 	// Submit MaxConcurrency workers
 	for range x.MaxConcurrency {

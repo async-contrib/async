@@ -542,6 +542,42 @@ var _ = Describe("TaskScheduler", func() {
 		Expect(err).To(MatchError(expectedErr))
 	})
 
+	It("cancels the other workers when one fails", func(ctx SpecContext) {
+		expectedErr := errors.New("fatal")
+		started := make(chan struct{})
+		stopped := make(chan struct{})
+
+		var calls atomic.Int32
+
+		scheduler := &async.TaskScheduler{
+			Task: async.TaskFunc(func(ctx context.Context) error {
+				if calls.Add(1) == 1 {
+					// fail only once the other worker is busy
+					<-started
+					return expectedErr
+				}
+
+				close(started)
+				<-ctx.Done()
+				close(stopped)
+				return nil
+			}),
+			MaxConcurrency: 2,
+			Schedule:       10 * time.Millisecond,
+		}
+
+		pctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
+		done := make(chan error, 1)
+		go func() {
+			done <- scheduler.Run(pctx)
+		}()
+
+		Eventually(done).Should(Receive(MatchError(expectedErr)))
+		Eventually(stopped).Should(BeClosed())
+	})
+
 	It("stops via Shutdown", func() {
 		scheduler := &async.TaskScheduler{
 			Task: async.TaskFunc(func(ctx context.Context) error {
