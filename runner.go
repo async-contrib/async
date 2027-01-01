@@ -182,7 +182,7 @@ func (x *TaskRunner) notify(c chan<- os.Signal, sig ...os.Signal) {
 var _ Task = &TaskGroup{}
 
 // TaskGroup runs multiple tasks in parallel and waits for all of them
-// to complete.
+// to complete. When a task fails, the group cancels the others.
 type TaskGroup struct {
 	// Tasks is the set of tasks to execute.
 	Tasks []Task
@@ -192,15 +192,27 @@ type TaskGroup struct {
 }
 
 // Run starts all tasks in parallel and returns the first error, if any.
+//
+// When a task returns an error, the context passed to the other tasks is
+// cancelled, and tasks that have not started yet are skipped. Run still waits
+// for the running tasks to return, so they can shut down gracefully. A task
+// that returns nil does not affect the others.
 func (x *TaskGroup) Run(ctx context.Context) error {
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	pool := pond.NewPool(x.MaxConcurrency)
 	defer pool.Stop()
 
 	group := pool.NewGroup()
 
+	// The group's context is done once a task fails
+	stop := context.AfterFunc(group.Context(), cancel)
+	defer stop()
+
 	for _, runner := range x.Tasks {
 		group.SubmitErr(func() error {
-			return runner.Run(ctx)
+			return runner.Run(cctx)
 		})
 	}
 

@@ -435,6 +435,69 @@ var _ = Describe("TaskGroup", func() {
 		Expect(err).To(MatchError(expectedErr))
 	})
 
+	It("shuts down the other tasks when one fails", func(ctx SpecContext) {
+		expectedErr := errors.New("fatal")
+		started := make(chan struct{})
+
+		var shutdown atomic.Bool
+
+		group := &async.TaskGroup{
+			Tasks: []async.Task{
+				&async.TaskRunner{
+					Start: func(ctx context.Context) error {
+						close(started)
+						<-ctx.Done()
+						return nil
+					},
+					Shutdown: func(ctx context.Context) error {
+						shutdown.Store(true)
+						return ctx.Err()
+					},
+				},
+				async.TaskFunc(func(ctx context.Context) error {
+					// fail only once the other task is running
+					<-started
+					return expectedErr
+				}),
+			},
+		}
+
+		pctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
+		done := make(chan error, 1)
+		go func() {
+			done <- group.Run(pctx)
+		}()
+
+		Eventually(done).Should(Receive(MatchError(expectedErr)))
+		Expect(shutdown.Load()).To(BeTrue())
+	})
+
+	It("keeps the other tasks running when one finishes without an error", func(ctx SpecContext) {
+		finished := make(chan struct{})
+
+		group := &async.TaskGroup{
+			Tasks: []async.Task{
+				async.TaskFunc(func(ctx context.Context) error {
+					close(finished)
+					return nil
+				}),
+				async.TaskFunc(func(ctx context.Context) error {
+					<-finished
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(100 * time.Millisecond):
+						return nil
+					}
+				}),
+			},
+		}
+
+		Expect(group.Run(ctx)).To(Succeed())
+	})
+
 	It("runs with no tasks", func() {
 		group := &async.TaskGroup{}
 		err := group.Run(context.Background())

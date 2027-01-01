@@ -74,7 +74,9 @@ signals <- syscall.SIGTERM
 
 ### TaskGroup -- parallel execution
 
-Run multiple tasks concurrently with optional concurrency limits:
+Run multiple tasks concurrently with optional concurrency limits. When a task
+returns an error, the group cancels the others, waits for them to return, and
+returns that error:
 
 ```go
 group := &async.TaskGroup{
