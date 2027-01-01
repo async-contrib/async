@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-foundry/async"
+	"github.com/async-contrib/async"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

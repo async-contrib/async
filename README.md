@@ -1,7 +1,7 @@
 # async
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/go-foundry/async.svg)](https://pkg.go.dev/github.com/go-foundry/async)
-[![Go Report Card](https://goreportcard.com/badge/github.com/go-foundry/async)](https://goreportcard.com/report/github.com/go-foundry/async)
+[![Go Reference](https://pkg.go.dev/badge/github.com/async-contrib/async.svg)](https://pkg.go.dev/github.com/async-contrib/async)
+[![Go Report Card](https://goreportcard.com/badge/github.com/async-contrib/async)](https://goreportcard.com/report/github.com/async-contrib/async)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Primitives for running concurrent tasks in Go with graceful shutdown,
@@ -10,7 +10,7 @@ parallel execution, and adaptive polling.
 ## Install
 
 ```bash
-go get github.com/go-foundry/async
+go get github.com/async-contrib/async
 ```
 
 ## Quick Start

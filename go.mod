@@ -1,4 +1,4 @@
-module github.com/go-foundry/async
+module github.com/async-contrib/async
 
 go 1.26.7
 
